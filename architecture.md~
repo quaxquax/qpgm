@@ -1,0 +1,245 @@
+# Architecture Specification: `qpgm` (Quantum Probabilistic Graphical Models)
+
+## 1. Overview & Goals
+`qpgm` is a clean-slate Python library for modeling, simulating, and learning **Quantum Bayesian Networks (QB-Nets)**, **Quantum Markov Chains (QMCs)**, and **Quantum Hidden Markov Models (QHMMs)**. 
+
+Instead of maintaining bespoke graph-contraction and variable-elimination engines (like legacy `quantum-fog`), `qpgm` separates **causal/probabilistic semantics** from **tensor network execution**, compiling high-level graphical models directly into `quimb.tensor.TensorNetwork` objects.
+
+### Core Design Principles
+1. **Backend Agnosticism (`autoray`):** All tensor operations support NumPy, JAX, PyTorch, and CuPy seamlessly, enabling end-to-end gradient-based learning of quantum amplitudes and Kraus operators.
+2. **Dual-Mode Compilation (Coherent vs. Decohered):** Nodes store pure complex amplitudes or Kraus operators. At inference time, the compiler builds either a **single-sided amplitude TN** (for pure transition amplitudes) or a **double-sided ket/bra density TN** (for classical observations, marginalization, and open quantum noise).
+3. **Hyper-Index Native:** Parent variables feeding multiple child nodes map directly to shared string indices in `quimb`—eliminating manual Kronecker delta (`COPY`) tensors.
+4. **Unified DAG & Chain Engine:** Both `QuantumBayesNet` (arbitrary DAGs) and `QuantumMarkovChain` (1D sequential/MPS/MPDO topologies) compile to standard `quimb` networks, sharing exact (`cotengra`) and approximate (`quimb.tensor.belief_propagation`) inference engines.
+
+---
+
+## 2. Repository & Module Structure
+
+```text
+qpgm/
+├── pyproject.toml               # Dependencies: quimb, autoray, cotengra, numpy
+└── src/
+    └── qpgm/
+        ├── __init__.py
+        ├── core/
+        │   ├── __init__.py
+        │   ├── variables.py     # QVar definitions (wire labels & Hilbert space dims)
+        │   ├── nodes.py         # AmplitudeNode (QB-Net) & QuantumMarkovNode (QMC/QHMM)
+        │   └── validation.py    # Isometric, unitary, and CPTP completeness checks
+        ├── graphs/
+        │   ├── __init__.py
+        │   ├── base.py          # Abstract GraphicalModel container & do-calculus hooks
+        │   ├── dag.py           # QuantumBayesNet (DAG validation, causal interventions)
+        │   └── chain.py         # QuantumMarkovChain & iQMC (MPS/MPDO sequential models)
+        ├── inference/
+        │   ├── __init__.py
+        │   ├── compiler.py      # QuimbCompiler: compiles QPGM -> single/double-sided TN
+        │   ├── exact.py         # Exact marginals, conditionals, log-likelihood via cotengra
+        │   └── approximate.py   # Wrapper for quimb D1BP / D2BP belief propagation & MPS sweeps
+        └── viz/
+            ├── __init__.py
+            └── plotting.py      # Causal DAG rendering & quimb tensor network layout
+```
+
+---
+
+## 3. Core Data Structures & Interfaces
+
+### 3.1 Variables (`qpgm/core/variables.py`)
+Every random variable or quantum register is an immutable `QVar` representing a wire label and discrete Hilbert space dimension $d$.
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class QVar:
+    name: str
+    dim: int
+
+    def __post_init__(self):
+        if self.dim < 1:
+            raise ValueError(f"QVar '{self.name}' dimension must be >= 1, got {self.dim}")
+```
+
+### 3.2 Nodes (`qpgm/core/nodes.py`)
+
+#### A. `AmplitudeNode` (For `QuantumBayesNet`)
+Represents a complex Conditional Amplitude Table $A(X \mid \text{Pa}(X))$ generalizing classical CPTs (Robert Tucci’s formalism).
+* **Tensor Index Order:** `(child, parent_1, parent_2, ...)`
+* **Invariant (Isometry):** For every parent configuration $\text{pa}(x)$, $\sum_x |A(x \mid \text{pa}(x))|^2 = 1$.
+
+```python
+import autoray as ar
+import quimb.tensor as qtn
+
+class AmplitudeNode:
+    def __init__(
+        self,
+        name: str,
+        child: QVar,
+        parents: list[QVar],
+        amplitudes: ar.typing.ArrayLike,
+        validate: bool = True,
+    ):
+        self.name = name
+        self.child = child
+        self.parents = parents
+        self.all_vars = [child] + list(parents)
+        self.data = amplitudes
+
+        expected_shape = tuple(v.dim for v in self.all_vars)
+        if self.data.shape != expected_shape:
+            raise ValueError(f"Expected shape {expected_shape}, got {self.data.shape}")
+
+        if validate:
+            self.validate_isometry()
+
+    def validate_isometry(self, atol: float = 1e-6):
+        """Verifies sum_{child} |A(child | parents)|^2 == 1 for all parent configs."""
+        probs = ar.abs(self.data) ** 2
+        norm = ar.sum(probs, axis=0)
+        diff = ar.max(ar.abs(norm - 1.0))
+        if float(diff) > atol:
+            raise ValueError(f"Node '{self.name}' failed normalization (max err: {diff:.2e})")
+```
+
+#### B. `QuantumMarkovNode` (For `QuantumMarkovChain` / `QHMM`)
+Represents a single discrete time step $t$ with a latent quantum memory register $M_t$, a Kraus environment channel $K_t$, and an optional visible classical/quantum emission $Y_t$.
+* **Tensor Index Order:** `(emission_y, kraus_k, mem_in, mem_out)` with shape $(d, r, \chi_{\text{in}}, \chi_{\text{out}})$.
+  * $r = 1$: Pure coherent evolution (MPS site tensor).
+  * $r > 1$: Noisy / open quantum evolution (MPDO / Kraus channel).
+  * $d = 1$: Unobserved latent step.
+* **Invariant (CPTP Completeness):** $\sum_{y=0}^{d-1} \sum_{k=0}^{r-1} K_{y,k}^\dagger K_{y,k} = I_{\chi_{\text{in}}}$.
+
+```python
+class QuantumMarkovNode:
+    def __init__(
+        self,
+        name: str,
+        mem_in: QVar,
+        mem_out: QVar,
+        emission: QVar | None = None,
+        kraus_ops: ar.typing.ArrayLike = None,
+        validate: bool = True,
+    ):
+        self.name = name
+        self.mem_in = mem_in
+        self.mem_out = mem_out
+        self.emission = emission or QVar(f"{name}_null_emit", dim=1)
+        self.data = self._canonicalize_shape(kraus_ops)
+        self.kraus_var = QVar(f"{name}_kraus", dim=self.data.shape[1])
+
+        if validate:
+            self.validate_cptp()
+
+    def _canonicalize_shape(self, arr):
+        if len(arr.shape) == 3:
+            return ar.reshape(arr, (arr.shape[0], 1, arr.shape[1], arr.shape[2]))
+        if len(arr.shape) == 4:
+            return arr
+        raise ValueError(f"Expected 3D (d, chi_in, chi_out) or 4D (d, r, chi_in, chi_out), got {arr.shape}")
+
+    def validate_cptp(self, atol: float = 1e-6):
+        """Verifies sum_{y, k} K_{y,k}^dagger K_{y,k} == I_{chi_in}."""
+        gram = ar.einsum("ykab,ykcb->ac", ar.conj(self.data), self.data)
+        eye = ar.eye(self.mem_in.dim, dtype=gram.dtype, like=gram)
+        diff = ar.max(ar.abs(gram - eye))
+        if float(diff) > atol:
+            raise ValueError(f"Node '{self.name}' violates CPTP completeness (max err: {diff:.2e})")
+
+    def to_quimb_tensors(self, observed_y: int | None = None) -> list[qtn.Tensor]:
+        """Compiles into double-sided ket/bra tensors with automatic Kraus environment tracing."""
+        ket_inds = [self.emission.name, self.kraus_var.name, f"{self.mem_in.name}_ket", f"{self.mem_out.name}_ket"]
+        bra_inds = [f"{self.emission.name}_bra", self.kraus_var.name, f"{self.mem_in.name}_bra", f"{self.mem_out.name}_bra"]
+
+        t_ket = qtn.Tensor(data=self.data, inds=ket_inds, tags={self.name, "KET"})
+        t_bra = qtn.Tensor(data=ar.conj(self.data), inds=bra_inds, tags={self.name, "BRA"})
+        tensors = [t_ket, t_bra]
+
+        if observed_y is not None:
+            proj = self._basis_vector(self.emission.dim, observed_y)
+            tensors.append(qtn.Tensor(data=proj, inds=[self.emission.name], tags={self.name, "OBS"}))
+            tensors.append(qtn.Tensor(data=proj, inds=[f"{self.emission.name}_bra"], tags={self.name, "OBS"}))
+        else:
+            # Trace out unobserved emission
+            t_bra.reindex_({f"{self.emission.name}_bra": self.emission.name})
+
+        return tensors
+
+    def _basis_vector(self, dim: int, idx: int):
+        import numpy as np
+        vec = np.zeros(dim, dtype=self.data.dtype)
+        vec[idx] = 1.0
+        return ar.asarray(vec, like=self.data)
+```
+
+---
+
+## 4. Graph Containers (`qpgm/graphs/`)
+
+### 4.1 `QuantumBayesNet` (`dag.py`)
+* Stores a directed acyclic graph of `AmplitudeNode`s.
+* **Cycle Detection:** Validates DAG acyclicity whenever a node is added.
+* **Causal Interventions (`do(interventions: dict[str, Array])`):** Returns a new `QuantumBayesNet` where each intervened variable $X$ has its incoming parent edges severed and its node replaced by a root `AmplitudeNode(child=X, parents=[], amplitudes=state_vec)`.
+
+### 4.2 `QuantumMarkovChain` (`chain.py`)
+* Stores an initial density/state node $\rho_0$ on $M_0$ followed by an ordered sequence of `QuantumMarkovNode` steps $t = 0, \dots, T-1$.
+* **Time-Homogeneous / Infinite Chains (`iQMC`):** Supports repeating a single transition kernel $K$ and computing stationary states $\rho_\infty$ and spectral gaps $\Delta = 1 - |\lambda_2|$ by wrapping a single ket/bra transfer step as a `scipy.sparse.linalg.LinearOperator`.
+
+---
+
+## 5. The `quimb` Compiler (`qpgm/inference/compiler.py`)
+
+`QuimbCompiler` translates any `GraphicalModel` into a `qtn.TensorNetwork` on demand:
+
+1. **Coherent Compilation (`to_coherent_tn`):**
+   * Maps each `AmplitudeNode` to a single `qtn.Tensor` with `inds=[v.name for v in node.all_vars]`.
+   * Attaches conjugated state vectors \(\langle e \vert{}\) to observed variables.
+   * Contraction yields a complex probability amplitude \(\psi \in \mathbb{C}\).
+
+2. **Decohered / Mixed Compilation (`to_decohered_tn`):**
+   * Clones every node into a `KET` tensor (`{var}_ket`) and a `BRA` tensor (`{var}_bra` with conjugated data).
+   * **Variable Wire Routing:**
+     * `var in query_vars`: Both `{var}_ket` and `{var}_bra` remain open, yielding the unnormalized reduced density matrix \(\tilde{\rho}_{\text{query}}\).
+     * `var in evidence`: Attaches measurement projector \(\vert{}e\rangle\langle e\vert{}\) (or POVM element \(E_e\)) to `{var}_ket` and `{var}_bra`.
+     * `var in coherent_vars`: Leaves `{var}_ket` and `{var}_bra` separate internally until downstream measurement (preserving quantum interference across intermediate hidden nodes).
+     * **All other latent variables (default):** Fuses `{var}_bra` into `{var}_ket` (`tn.reindex_({f"{var}_bra": f"{var}_ket"})`), performing an exact partial trace \(\text{Tr}_{\text{latent}}(\cdot)\).
+
+---
+
+## 6. Inference & Learning Engine (`qpgm/inference/`)
+
+### 6.1 Exact Inference (`exact.py`)
+* **Posterior Density Matrix & Probabilities:**
+
+```python
+def query_posterior(model, query_vars: list[str], evidence: dict[str, Array], optimize="auto-hq"):
+    tn = QuimbCompiler.to_decohered_tn(model, query_vars=query_vars, evidence=evidence)
+    rho_unnorm = tn.contract(optimize=optimize)
+    # Trace over query ket/bra pairs to get scalar evidence P(evidence)
+    prob_evidence = compute_trace(rho_unnorm, query_vars)
+    return rho_unnorm / prob_evidence, prob_evidence
+```
+
+* **Sequential MPS/MPDO Contraction (for `QuantumMarkovChain`):** Contracts left-to-right ($t=0 \to T$) maintaining a boundary tensor of shape $(\chi_t, \chi_t)$, guaranteeing $O(T \cdot d \cdot r \cdot \chi^3)$ time and $O(\chi^2)$ memory scaling.
+
+### 6.2 Approximate Inference (`approximate.py`)
+* Wraps `quimb.tensor.belief_propagation.D1BP` (for coherent single-sided networks) and `D2BP` (for double-sided density networks) to support loopy `QuantumBayesNet` topologies where exact contraction treewidth is prohibitive.
+
+---
+
+## 7. Implementation Roadmap for Coding Agent
+1. **Phase 1: Core & Validation (`core/`)**
+   * Implement `QVar`, `AmplitudeNode`, and `QuantumMarkovNode` using `autoray` for all array ops (`einsum`, `conj`, `reshape`, `abs`).
+   * Add unit tests verifying isometry and CPTP validation errors on invalid tensors.
+2. **Phase 2: Graph Models & Compiler (`graphs/`, `inference/compiler.py`)**
+   * Implement `QuantumBayesNet` with cycle checking and `do()` causal interventions.
+   * Implement `QuimbCompiler` supporting both `to_coherent_tn` and `to_decohered_tn`.
+3. **Phase 3: Exact & Sequential Inference (`inference/exact.py`)**
+   * Implement `cotengra`-backed contraction for DAGs and $O(T\chi^3)$ left-to-right boundary sweep for `QuantumMarkovChain`.
+   * Verify correctness with two benchmark integration tests:
+     1. **Classical & Quantum Monty Hall Problem:** Verify classical posterior $(1/3, 2/3)$ under decoherence and unit win probability $(1.0)$ under coherent phase interference.
+     2. **Noisy Quantum Hidden Markov Model:** Verify trajectory likelihood $\sum_{y_{0:T}} P(y_{0:T}) = 1$ across arbitrary Kraus rank $r > 1$.
+4. **Phase 4: Differentiable Learning & Approximate BP (`inference/approximate.py`)**
+   * Add a JAX/PyTorch gradient test optimizing node parameters via log-likelihood $-\log P(\text{evidence})$.
+   * Integrate `quimb.tensor.belief_propagation` for loopy graphs.
