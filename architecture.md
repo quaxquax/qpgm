@@ -10,6 +10,7 @@ Instead of maintaining bespoke graph-contraction and variable-elimination engine
 2. **Dual-Mode Compilation (Coherent vs. Decohered):** Nodes store pure complex amplitudes or Kraus operators. At inference time, the compiler builds either a **single-sided amplitude TN** (for pure transition amplitudes) or a **double-sided ket/bra density TN** (for classical observations, marginalization, and open quantum noise).
 3. **Hyper-Index Native:** Parent variables feeding multiple child nodes map directly to shared string indices in `quimb`—eliminating manual Kronecker delta (`COPY`) tensors.
 4. **Unified DAG & Chain Engine:** Both `QuantumBayesNet` (arbitrary DAGs) and `QuantumMarkovChain` (1D sequential/MPS/MPDO topologies) compile to standard `quimb` networks, sharing exact (`cotengra`) and approximate (`quimb.tensor.belief_propagation`) inference engines.
+5. **Stochastic–Quantum Correspondence (Barandes):** Every node can be projected to a column-stochastic transition matrix $\Gamma$—$|\Theta|^2$ (unistochastic) from an `AmplitudeNode`, or the configuration-basis channel $\Gamma_{j,i} = \langle j|\mathcal{E}(|i\rangle\langle i|)|j\rangle$ from a `QuantumMarkovNode`—with indivisibility diagnostics ($\Gamma_{2\leftarrow0} \stackrel{?}{\approx} \Gamma_{2\leftarrow1}\Gamma_{1\leftarrow0}$) that locate exactly where coherent dynamics leaves the divisible classical-stochastic landscape of Barandes' stochastic-quantum correspondence.
 
 ---
 
@@ -35,6 +36,7 @@ qpgm/
         ├── inference/
         │   ├── __init__.py
         │   ├── compiler.py      # QuimbCompiler: compiles QPGM -> single/double-sided TN
+        │   ├── correspondence.py # Barandes Gamma extraction & indivisibility diagnostics
         │   ├── exact.py         # Exact marginals, conditionals, log-likelihood via cotengra
         │   └── approximate.py   # Wrapper for quimb D1BP / D2BP belief propagation & MPS sweeps
         └── viz/
@@ -253,21 +255,34 @@ def query_posterior(model, query_vars: list[str], evidence: dict[str, Array],
 ### 6.2 Approximate Inference (`approximate.py`)
 * Wraps `quimb.tensor.belief_propagation.D1BP` (for coherent single-sided networks) and `D2BP` (for double-sided density networks) to support loopy `QuantumBayesNet` topologies where exact contraction treewidth is prohibitive.
 
+### 6.3 Stochastic–Quantum Correspondence (`correspondence.py`)
+Exposes Barandes-style unistochastic transition matrices ($\Gamma$) and indivisibility diagnostics from the core node abstractions, connecting `qpgm` to the stochastic-quantum correspondence (Barandes 2023): quantum dynamics can be recast as *indivisible* stochastic processes on an enlarged configuration space, and the failure of a putative intermediate stochastic factor to stay non-negative is exactly the signature of coherence/interference.
+
+* **Column-stochastic convention:** $\Gamma[\text{out}, \text{in}]$, so $p_{\text{out}} = \Gamma\, p_{\text{in}}$ (aligned with `forward_sweep`'s `mem_in -> mem_out` direction).
+* **`amplitude_to_gamma(node, parent_evidence=None, flatten_parents=True)`:** $\Gamma = |A|^2$; slices conditioned parents or flattens the remaining parent axes into one column index.
+* **`markov_to_gamma(node, emission=None)`:** configuration-basis channel $\Gamma_{j,i} = \sum_{y,k} |K_{y,k,i,j}|^2$ (column-stochastic by CPTP completeness), optionally emission-resolved into unnormalized instrument matrices $\Gamma^{(y)}$.
+* **`compose_gammas` / `check_indivisibility`:** incoherent composition of time-ordered $\Gamma$'s, and a least-squares test of whether $\Gamma_{2\leftarrow0}$ factors through a valid (non-negative, column-stochastic) intermediate $\Gamma_{2\leftarrow1}$. Negative intermediate entries or a nonzero residual flag genuinely indivisible (coherent) dynamics.
+
+The full API contract is specified in `correspondence_api.md`.
+
 ---
 
 ## 7. Implementation Roadmap for Coding Agent
 1. **Phase 1: Core & Validation (`core/`)**
    * Implement `QVar`, `AmplitudeNode` (including `from_probabilities` for classical CPTs and the `allow_impossible_parents` escape hatch for legacy zero-row networks), and `QuantumMarkovNode` using `autoray` for all array ops (`einsum`, `conj`, `reshape`, `abs`).
    * Add unit tests verifying isometry and CPTP validation errors on invalid tensors, and the `allow_impossible_parents` warning behavior on zero-norm rows.
-2. **Phase 2: Graph Models & Compiler (`graphs/`, `inference/compiler.py`)**
+2. **Phase 2: Stochastic–Quantum Correspondence (`inference/correspondence.py`)**
+   * Implement the Barandes correspondence layer per `correspondence_api.md`: `amplitude_to_gamma`, `markov_to_gamma`, `compose_gammas`, `check_indivisibility`, `validate_column_stochastic`, and the `IndivisibilityReport` dataclass. Depends only on Phase 1 core — no compiler required.
+   * Add unit tests: column-stochasticity of both node types' $\Gamma$'s, and an indivisibility test showing the coherent two-step Hadamard square $|H^2|^2 = I$ cannot be reproduced by composing the incoherent step matrices $\Gamma_H = |H|^2$.
+3. **Phase 3: Graph Models & Compiler (`graphs/`, `inference/compiler.py`)**
    * Implement `QuantumBayesNet` with cycle checking and `do()` causal interventions.
    * Implement `QuimbCompiler` supporting both `to_coherent_tn` and `to_decohered_tn`.
-3. **Phase 3: Exact & Sequential Inference (`inference/exact.py`)**
+4. **Phase 4: Exact & Sequential Inference (`inference/exact.py`)**
    * Implement `cotengra`-backed contraction for DAGs and $O(T\chi^3)$ left-to-right boundary sweep for `QuantumMarkovChain`.
    * Verify correctness with two benchmark integration tests:
      1. **Classical Monty Hall & Quantum Young Double Slit:** both live on the same three-node V-shaped (collider) motif. Classical Monty Hall (decohered): verify the posterior $(1/3, 0, 2/3)$. Quantum double slit (the canonical `YoungDoubleSlit.bif` network from quantum-fog): verify exact destructive interference $P(\text{spot}) = 0$ when the path variables are kept coherent, versus $P(\text{spot}) = 0.01$ under which-path evidence or default latent decoherence.
      2. **Noisy Quantum Hidden Markov Model:** Verify trajectory likelihood $\sum_{y_{0:T}} P(y_{0:T}) = 1$ across arbitrary Kraus rank $r > 1$.
-4. **Phase 4: Differentiable Learning & Approximate BP (`inference/approximate.py`)**
+5. **Phase 5: Differentiable Learning & Approximate BP (`inference/approximate.py`)**
    * Add a JAX/PyTorch gradient test optimizing node parameters via log-likelihood $-\log P(\text{evidence})$.
    * Integrate `quimb.tensor.belief_propagation` for loopy graphs.
    * **Constraint-preserving parameterization:** gradient updates must respect the node invariants, so do not optimize the raw amplitude/Kraus tensors directly. Parameterize each node with an unconstrained tensor mapped onto the constraint manifold:
@@ -544,6 +559,7 @@ This test suite acts as an executable specification for the coding agent. Passin
 3. **Coherent `QuantumBayesNet` inference** captures complex amplitude interference on the same collider motif (quantum Young double slit, after quantum-fog's canonical `YoungDoubleSlit.bif`: exact \(P(\text{spot}) = 0\) with coherent paths, \(P(\text{spot}) = 0.01\) under which-path evidence or latent decoherence).
 4. **Causal `do()` interventions** sever incoming parent dependencies accurately.
 5. **Noisy `QuantumMarkovChain` inference** preserves probability conservation (\(\sum_{y_{0:T}} P(y_{0:T}) = 1\)) across arbitrary Kraus ranks r > 1, matches full `quimb` TN contraction against the \(O(T\chi^3)\) forward sweep, and extracts valid stationary states \(\rho_\infty\).
+6. **Correspondence layer** yields column-stochastic \(\Gamma\) matrices from both node types and correctly flags coherent two-step dynamics as indivisible (Barandes stochastic–quantum correspondence).
 
 ```python
 import itertools
@@ -555,6 +571,10 @@ from qpgm.core.nodes import AmplitudeNode, QuantumMarkovNode
 from qpgm.graphs.dag import QuantumBayesNet
 from qpgm.graphs.chain import QuantumMarkovChain
 from qpgm.inference.compiler import QuimbCompiler
+from qpgm.inference.correspondence import (
+    amplitude_to_gamma, markov_to_gamma, compose_gammas,
+    check_indivisibility, validate_column_stochastic,
+)
 
 
 # =====================================================================
@@ -864,4 +884,62 @@ def test_qhmm_stationary_state_and_spectral_gap():
 
     np.testing.assert_allclose(rho_inf, 0.5 * np.eye(2), atol=1e-6)
     assert 0.0 < gap <= 1.0
+
+
+# =====================================================================
+# 5. Barandes Stochastic-Quantum Correspondence Tests
+# =====================================================================
+
+def test_amplitude_to_gamma_is_column_stochastic():
+    """|A|^2 of the Monty Hall host table is a valid column-stochastic
+    transition matrix Gamma[M, (P, C)]."""
+    qbn = _build_monty_hall_qbn()
+    gamma_M = amplitude_to_gamma(qbn.get_node("Monty"))
+    assert gamma_M.shape == (3, 9)  # child x flattened parents
+    validate_column_stochastic(gamma_M)
+
+
+def test_markov_to_gamma_is_column_stochastic():
+    """The configuration-basis channel of a CPTP node is column-stochastic:
+    sum_j Gamma[j, i] = (sum_{y,k} K^dag K)_{ii} = 1 by completeness."""
+    m_in = QVar("M_in", dim=2)
+    m_out = QVar("M_out", dim=2)
+    y_out = QVar("Y", dim=2)
+    kernel = _build_noisy_qhmm_kernel(m_in, m_out, y_out, p_flip=0.15)
+    gamma = markov_to_gamma(kernel)
+    assert gamma.shape == (2, 2)
+    validate_column_stochastic(gamma)
+
+
+def test_correspondence_indivisibility_of_hadamard_square():
+    """Coherent two-step: H @ H = I, so Gamma_20 = |I|^2 = I. Composing the
+    incoherent step matrices Gamma_H = |H|^2 (all entries 0.5) instead gives
+    the flat maximally-mixing matrix — interference is exactly what the
+    Gamma picture cannot compose. No valid stochastic intermediate factor
+    exists, so the process is indivisible (Barandes)."""
+    s = 1.0 / np.sqrt(2.0)
+    H = np.array([[s, s], [s, -s]], dtype=np.complex128)
+
+    gamma_step = np.abs(H) ** 2            # 0.5 everywhere
+    gamma_coherent = np.abs(H @ H) ** 2    # H^2 = I -> identity
+
+    np.testing.assert_allclose(gamma_coherent, np.eye(2), atol=1e-12)
+    np.testing.assert_allclose(compose_gammas([gamma_step, gamma_step]),
+                               0.5 * np.ones((2, 2)), atol=1e-12)
+
+    report = check_indivisibility(gamma_coherent, gamma_step)
+    assert not report.is_divisible
+
+
+def test_correspondence_negative_intermediate_factor():
+    """A stochastic-but-contractive first step Gamma_10 followed (coherently)
+    by its exact inverse requires a non-stochastic intermediate: the formal
+    inverse has negative entries, which check_indivisibility must surface via
+    min_factor_entry < 0."""
+    gamma_10 = np.array([[0.9, 0.1], [0.1, 0.9]])
+    gamma_20 = np.eye(2)  # coherent reversal back to identity
+
+    report = check_indivisibility(gamma_20, gamma_10)
+    assert not report.is_divisible
+    assert report.min_factor_entry < 0.0
 ```
