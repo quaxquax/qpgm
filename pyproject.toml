@@ -18,8 +18,8 @@ dependencies = [
 
 [project.optional-dependencies]
 learning = ["jax"]
-tutorials = ["marimo"]
-dev = ["pytest", "jax", "marimo"]
+tutorials = ["marimo", "matplotlib", "networkx"]
+dev = ["pytest", "jax", "marimo", "matplotlib", "networkx"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
