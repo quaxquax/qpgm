@@ -1,0 +1,8 @@
+numpy
+scipy
+quimb
+autoray
+cotengra
+
+[dev]
+pytest

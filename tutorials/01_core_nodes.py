@@ -13,59 +13,56 @@ def _():
     from qpgm.core.validation import check_cptp, check_isometry
     from qpgm.core.variables import QVar
 
-    return AmplitudeNode, QuantumMarkovNode, QVar, check_cptp, check_isometry, mo, np
+    return AmplitudeNode, QVar, QuantumMarkovNode, mo, np
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        # Chapter 1 — Core Data Structures: `QVar`, `AmplitudeNode`, `QuantumMarkovNode`
+    mo.md(r"""
+    # Chapter 1 — Core Data Structures: `QVar`, `AmplitudeNode`, `QuantumMarkovNode`
 
-        Welcome to the **qpgm tutorial series**. qpgm (*Quantum Probabilistic Graphical
-        Models*) compiles quantum Bayesian networks and quantum Markov chains into
-        [quimb](https://quimb.readthedocs.io) tensor networks for exact, approximate,
-        and differentiable inference.
+    Welcome to the **qpgm tutorial series**. qpgm (*Quantum Probabilistic Graphical
+    Models*) compiles quantum belief networks — the quantum generalization of what
+    statisticians call *Bayesian* networks — and quantum Markov chains into
+    [quimb](https://quimb.readthedocs.io) tensor networks for exact, approximate,
+    and differentiable inference. We say **belief network** throughout: the graphs
+    encode what the model *believes* about the world, and Bayes' rule is just one
+    of the tools used to query them.
 
-        **This chapter** covers the three building blocks every model is made of.
-        Everything here is small enough to check by hand — that's the point. Later
-        chapters assemble these pieces into graphs and run inference on them.
+    **This chapter** covers the three building blocks every model is made of.
+    Everything here is small enough to check by hand — that's the point. Later
+    chapters assemble these pieces into graphs and run inference on them.
 
-        **Prerequisites:** undergrad quantum mechanics (states, Born rule, unitary
-        evolution) and intermediate Python (NumPy arrays, slicing). Run me with:
+    **Prerequisites:** undergrad quantum mechanics (states, Born rule, unitary
+    evolution) and intermediate Python (NumPy arrays, slicing). Start the tutorial with:
 
-        ```bash
-        marimo edit tutorials/01_core_nodes.py
-        ```
+    ```bash
+    marimo edit tutorials/01_core_nodes.py
+    ```
 
-        **In this chapter you will learn:**
-        1. How qpgm labels quantum registers (`QVar`)
-        2. Why a quantum Bayesian network node is a *family of normalized columns*
-           (`AmplitudeNode`)
-        3. How classical probability tables embed as amplitude tables (`from_probabilities`)
-        4. How noisy quantum dynamics are described by Kraus operators
-           (`QuantumMarkovNode`) — including qpgm's **transpose layout convention**,
-           the single most common source of bugs
-        """
-    )
-    return
+    **In this chapter you will learn:**
+    1. How qpgm labels quantum registers (`QVar`)
+    2. Why a quantum belief network node is a *family of normalized columns*
+       (`AmplitudeNode`)
+    3. How classical probability tables embed as amplitude tables (`from_probabilities`)
+    4. How noisy quantum dynamics are described by Kraus operators
+       (`QuantumMarkovNode`) — including qpgm's **transpose layout convention**,
+       the single most common source of bugs
+    """)
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ## 1. Variables: `QVar`
+    mo.md(r"""
+    ## 1. Variables: `QVar`
 
-        A `QVar` is just a **named register with a dimension** — the quantum analogue
-        of a random variable in a classical Bayesian network. A qubit is `dim=2`,
-        a qutrit `dim=3`, and a classical variable with $k$ states is a `dim=k`
-        register that will only ever carry diagonal (incoherent) structure.
+    A `QVar` is just a **named register with a dimension** — the quantum analogue
+    of a random variable in a classical belief network. A qubit is `dim=2`,
+    a qutrit `dim=3`, and a classical variable with $k$ states is a `dim=k`
+    register that will only ever carry diagonal (incoherent) structure.
 
-        `QVar`s are immutable and hashable, so graphs can use them as dictionary keys.
-        """
-    )
-    return
+    `QVar`s are immutable and hashable, so graphs can use them as dictionary keys.
+    """)
 
 
 @app.cell
@@ -82,38 +79,34 @@ def _(QVar, mo):
 
     Trying `QVar("bad", dim=0)` raises `ValueError: dimension must be >= 1`.
     """)
-    return
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ## 2. `AmplitudeNode`: quantum CPTs are isometries
+    mo.md(r"""
+    ## 2. `AmplitudeNode`: quantum CPTs are isometries
 
-        In a **classical** Bayesian network, a node stores a conditional probability
-        table $P(x \mid \text{parents})$ — one normalized *probability* distribution
-        per parent configuration.
+    In a **classical** belief network, a node stores a conditional probability
+    table $P(x \mid \text{parents})$ — one normalized *probability* distribution
+    per parent configuration.
 
-        In a **quantum** Bayesian network (Tucci, 1995), a node instead stores
-        **probability amplitudes** $A(x \mid \text{parents})$: a complex tensor whose
-        index order is `(child, parent_1, parent_2, ...)`. For each fixed parent
-        configuration, the child column must be a valid (normalized) state vector:
+    In a **quantum** belief network (Tucci, 1995), a node instead stores
+    **probability amplitudes** $A(x \mid \text{parents})$: a complex tensor whose
+    index order is `(child, parent_1, parent_2, ...)`. For each fixed parent
+    configuration, the child column must be a valid (normalized) state vector:
 
-        $$
-        \sum_x |A(x \mid \pi)|^2 = 1 \quad \text{for every parent config } \pi
-        $$
+    $$
+    \sum_x |A(x \mid \pi)|^2 = 1 \quad \text{for every parent config } \pi
+    $$
 
-        i.e. the table is an **isometry** from the parent Hilbert space into the
-        child⊗parent space. This is exactly what unitary evolution + the Born rule
-        demand — and it's what qpgm validates on construction.
+    i.e. the table is an **isometry** from the parent Hilbert space into the
+    child⊗parent space. This is exactly what unitary evolution + the Born rule
+    demand — and it's what qpgm validates on construction.
 
-        > **Further reading:**
-        > - R. Tucci, *A Quantum Bayesian Net* — [arXiv:quant-ph/9706039](https://arxiv.org/abs/quant-ph/9706039)
-        > - Nielsen & Chuang, *Quantum Computation and Quantum Information*, §2.2 (Born rule) & §4.2 (unitary gates)
-        """
-    )
-    return
+    > **Further reading:**
+    > - R. Tucci, *A Quantum Bayesian Net* — [arXiv:quant-ph/9706039](https://arxiv.org/abs/quant-ph/9706039)
+    > - Nielsen & Chuang, *Quantum Computation and Quantum Information*, §2.2 (Born rule) & §4.2 (unitary gates)
+    """)
 
 
 @app.cell
@@ -134,7 +127,6 @@ def _(AmplitudeNode, QVar, mo, np):
 
     Born probabilities $|A|^2$: `{born_probs}` — column norm `{np.sum(born_probs):.6f}` ✓
     """)
-    return born_probs, plus_state, x
 
 
 @app.cell
@@ -158,22 +150,18 @@ def _(AmplitudeNode, QVar, mo, np):
     Column 0 is $H|0\\rangle = |+\\rangle$, column 1 is $H|1\\rangle = |-\\rangle$.
     Each column is individually normalized — that is the isometry condition.
     """)
-    return H, hadamard_node, p_in, x_out
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ### Try it: amplitudes vs probabilities, and the invisible phase
+    mo.md(r"""
+    ### Try it: amplitudes vs probabilities, and the invisible phase
 
-        A single root state's Born distribution $|A|^2$ is insensitive to a
-        **global relative phase** $e^{i\varphi}$. That phase looks useless here —
-        but Chapter 3 (the double slit) shows it deciding between bright and dark
-        fringes when two paths *interfere*.
-        """
-    )
-    return
+    A single root state's Born distribution $|A|^2$ is insensitive to a
+    **global relative phase** $e^{i\varphi}$. That phase looks useless here —
+    but Chapter 3 (the double slit) shows it deciding between bright and dark
+    fringes when two paths *interfere*.
+    """)
 
 
 @app.cell
@@ -205,21 +193,17 @@ def _(mo, np, phi_slider, theta_slider):
     Slide $\\varphi$: the probabilities never move. The phase is real, but only
     *interference* (Chapter 3) can reveal it.
     """)
-    return amps, ph, probs, th
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ### Validation is not optional
+    mo.md(r"""
+    ### Validation is not optional
 
-        qpgm checks the isometry condition at construction and **refuses invalid
-        tables** — silent normalization bugs in a 30-node network are
-        nightmare-grade debugging, so the failure happens here, loudly.
-        """
-    )
-    return
+    qpgm checks the isometry condition at construction and **refuses invalid
+    tables** — silent normalization bugs in a 30-node network are
+    nightmare-grade debugging, so the failure happens here, loudly.
+    """)
 
 
 @app.cell
@@ -234,28 +218,24 @@ def _(AmplitudeNode, QVar, mo, np):
     except ValueError as e:
         outcome = f"ValueError: {e}"
     mo.md(f"Building a node with $|0.5|^2 + |0.5|^2 = 0.5 \\neq 1$ gives:\n\n```\n{outcome}\n```")
-    return outcome, z
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ### Classical tables embed as $\sqrt{\text{CPT}}$
+    mo.md(r"""
+    ### Classical tables embed as $\sqrt{\text{CPT}}$
 
-        Any classical conditional probability table becomes a valid `AmplitudeNode`
-        by taking element-wise square roots: $A = \sqrt{P}$. Then $|A|^2 = P$
-        automatically satisfies the isometry condition because probability
-        distributions are normalized. `from_probabilities` does this for you —
-        which is why qpgm can host **purely classical models** (Chapter 2's Monty
-        Hall) and quantum models in the same formalism.
+    Any classical conditional probability table becomes a valid `AmplitudeNode`
+    by taking element-wise square roots: $A = \sqrt{P}$. Then $|A|^2 = P$
+    automatically satisfies the isometry condition because probability
+    distributions are normalized. `from_probabilities` does this for you —
+    which is why qpgm can host **purely classical models** (Chapter 2's Monty
+    Hall) and quantum models in the same formalism.
 
-        Note the **phase freedom**: $\sqrt{P}$ picks the positive real root, but
-        $e^{i\varphi}\sqrt{P}$ is equally valid. Classical structure fixes
-        magnitudes, never phases.
-        """
-    )
-    return
+    Note the **phase freedom**: $\sqrt{P}$ picks the positive real root, but
+    $e^{i\varphi}\sqrt{P}$ is equally valid. Classical structure fixes
+    magnitudes, never phases.
+    """)
 
 
 @app.cell
@@ -272,24 +252,45 @@ def _(AmplitudeNode, QVar, mo, np):
     Check: $|A|^2$ = `{np.round(np.abs(weather_node.data) ** 2, 4)}` — the CPT is
     recovered exactly.
     """)
-    return cpt, weather, weather_node
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ### The zero-row escape hatch: `allow_impossible_parents`
+    mo.md(r"""
+    ### Zero columns: structural zeros and `allow_impossible_parents`
 
-        Legacy quantum-fog networks sometimes contain **zero-norm columns** —
-        parent configurations that can never occur ("impossible parents"), so
-        their column was left as all zeros. Strict validation rejects these
-        (a zero column is not a state!), but `allow_impossible_parents=True`
-        admits them with a warning. A *partially* subnormalized column, however,
-        is always an error — that's a bug, not an impossibility.
-        """
-    )
-    return
+    A column is meant to be the image $U|\pi\rangle$ of a parent basis state
+    under a physical isometry — and isometries preserve norm, so a **zero
+    column can never arise from a physical operation**. Yet zero columns have
+    an honest job: marking **structural zeros**, parent configurations that the
+    *rest of the network* renders unreachable. Note the asymmetry that forces
+    the design: normalization is a *local* property of the node (and we just
+    saw it checked mechanically), but reachability is a *global* property of
+    the graph — no node-level check can verify it.
+
+    Why not simply pad such columns with an arbitrary normalized vector, as
+    classical practice often does? Because the padding **fabricates physics**:
+    evidence clamped onto the "impossible" configuration would return a
+    nonzero probability that was invented by the padding and is invisible to
+    any prior check. A zero column instead makes an explicit assertion —
+    *"this configuration cannot occur"* — and querying it correctly yields
+    probability 0. Since that assertion can't be machine-verified locally,
+    admitting it is opt-in: `allow_impossible_parents=True`, plus a warning.
+
+    If this feels abstract, hold on for Chapter 3: the double slit — the
+    quantum analog of Chapter 2's Monty Hall belief net — has path variables
+    that are anti-correlated *by construction*, and its `Screen` node
+    legitimately carries zero columns for the excluded configurations.
+    Structural zeros are where the physics of the graph meets the syntax of
+    the node.
+
+    One boundary worth knowing: a *partially* subnormalized column is a
+    different beast entirely. It has a genuine physical meaning (postselection
+    success probability) but no consistent semantics in the coherent amplitude
+    formalism — that physics belongs to `QuantumMarkovNode` instruments, which
+    we meet below. Hence the rule: **unit norm or exactly zero**; anything in
+    between is always an error.
+    """)
 
 
 @app.cell
@@ -311,68 +312,61 @@ def _(AmplitudeNode, QVar, mo, np):
     {caught[0].message}
     ```
     """)
-    return caught, c_var, p_var, zero_row_amps
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ## 3. `QuantumMarkovNode`: noisy dynamics via Kraus operators
+    mo.md(r"""
+    ## 3. `QuantumMarkovNode`: noisy dynamics via Kraus operators
 
-        `AmplitudeNode` describes *coherent* evolution. Real devices decohere:
-        the system entangles with an environment we don't track. The most general
-        physical evolution of a density matrix is a **CPTP map** (completely
-        positive, trace-preserving), always representable in **Kraus form**:
+    `AmplitudeNode` describes *coherent* evolution. Real devices decohere:
+    the system entangles with an environment we don't track. The most general
+    physical evolution of a density matrix is a **CPTP map** (completely
+    positive, trace-preserving), always representable in **Kraus form**:
 
-        $$
-        \rho \;\mapsto\; \sum_{y,k} K_{y,k}\, \rho\, K_{y,k}^\dagger,
-        \qquad
-        \sum_{y,k} K_{y,k}^\dagger K_{y,k} = I
-        $$
+    $$
+    \rho \;\mapsto\; \sum_{y,k} K_{y,k}\, \rho\, K_{y,k}^\dagger,
+    \qquad
+    \sum_{y,k} K_{y,k}^\dagger K_{y,k} = I
+    $$
 
-        The index $y$ is an **emission**: if we *read* it, the map is an
-        instrument with outcome $y$; if we marginalize it, the map is a noisy
-        channel. The index $k$ (the **Kraus rank**) labels unobserved environment
-        degrees of freedom. qpgm stores all of this in one tensor:
+    The index $y$ is an **emission**: if we *read* it, the map is an
+    instrument with outcome $y$; if we marginalize it, the map is a noisy
+    channel. The index $k$ (the **Kraus rank**) labels unobserved environment
+    degrees of freedom. qpgm stores all of this in one tensor:
 
-        ```
-        data[y, k, i, j]   with layout (emission, kraus, chi_in, chi_out)
-        ```
+    ```
+    data[y, k, i, j]   with layout (emission, kraus, chi_in, chi_out)
+    ```
 
-        **Memory** flows `mem_in` → `mem_out` (dim $\chi$); the emission forms a
-        classical record. Chaining these nodes gives a quantum Markov chain /
-        hidden quantum Markov model — Chapter 4's subject.
+    **Memory** flows `mem_in` → `mem_out` (dim $\chi$); the emission forms a
+    classical record. Chaining these nodes gives a quantum Markov chain /
+    hidden quantum Markov model — Chapter 4's subject.
 
-        > **Further reading:**
-        > - Nielsen & Chuang, §8.2–8.3 (operator-sum representation)
-        > - Monras, Beige & Wiesner, *Hidden Quantum Markov Models and non-adaptive read-out of many-body states* — [arXiv:1002.2337](https://arxiv.org/abs/1002.2337)
-        """
-    )
-    return
+    > **Further reading:**
+    > - Nielsen & Chuang, §8.2–8.3 (operator-sum representation)
+    > - Monras, Beige & Wiesner, *Hidden Quantum Markov Models and non-adaptive read-out of many-body states* — [arXiv:1002.2337](https://arxiv.org/abs/1002.2337)
+    """)
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ### ⚠ The transpose layout convention
+    mo.md(r"""
+    ### ⚠ The transpose layout convention
 
-        qpgm stores `data[y, k]` as the **transpose** of the Kraus matrix you
-        write on paper:
+    qpgm stores `data[y, k]` as the **transpose** of the Kraus matrix you
+    write on paper:
 
-        ```
-        data[y, k, i, j] = ⟨j| K_{y,k} |i⟩    →    store K[y, k] = M.T
-        ```
+    ```
+    data[y, k, i, j] = ⟨j| K_{y,k} |i⟩    →    store K[y, k] = M.T
+    ```
 
-        (This matches the Einstein convention used by the compiler: incoming
-        memory contracts against the first axis.) Symmetric matrices — $I$, $X$,
-        $H$ — are unaffected, which is exactly why this bug hides: everything
-        works until the first asymmetric operator. **Amplitude damping** is the
-        canonical asymmetric channel, so let's use it as the litmus test.
-        """
-    )
-    return
+    (This matches the Einstein convention used by the compiler: incoming
+    memory contracts against the first axis.) Symmetric matrices — $I$, $X$,
+    $H$ — are unaffected, which is exactly why this bug hides: everything
+    works until the first asymmetric operator. **Amplitude damping** is the
+    canonical asymmetric channel, so let's use it as the litmus test.
+    """)
 
 
 @app.cell
@@ -397,7 +391,7 @@ def _(QVar, QuantumMarkovNode, mo, np):
     (No `emission=` passed → a null 1-dimensional emission: a pure channel.
     The Kraus rank is `{damp_node.kraus_var.dim}`.)
     """)
-    return K0_paper, K1_paper, damp_node, gamma, kraus_data, m_in, m_out
+    return K0_paper, K1_paper, damp_node, gamma
 
 
 @app.cell
@@ -425,7 +419,6 @@ def _(K0_paper, K1_paper, damp_node, gamma, mo, np):
     CPTP set is CPTP), so the corruption is silent: your physics is just wrong.
     """
     )
-    return K0_back, K1_back, K1_wrong, rho_in, rho_out, rho_wrong
 
 
 @app.cell
@@ -449,7 +442,6 @@ def _(QVar, QuantumMarkovNode, mo, np):
     {cptp_outcome}
     ```
     """)
-    return a, b, bad, cptp_outcome, y
 
 
 @app.cell
@@ -463,7 +455,8 @@ def _(mo):
                `AmplitudeNode` and `(emission, kraus, chi_in, chi_out)` for
                `QuantumMarkovNode`.
             2. **Columns are states**: every parent configuration must be
-               unit-norm — validation is loud, so build through the errors.
+               unit-norm, or exactly zero as an opt-in structural-zero
+               assertion — validation is loud, so build through the errors.
             3. **Kraus transpose**: `data[y,k] = M.T`. Symmetric gates won't
                catch a mistake; test with an asymmetric channel.
             4. **Classical = special case**: `from_probabilities` embeds CPTs as
@@ -472,42 +465,38 @@ def _(mo):
         ),
         kind="warn",
     )
-    return
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ## Exercises
+    mo.md(r"""
+    ## Exercises
 
-        Try these in a scratch cell (or a copy of this notebook). The test suite
-        in `tests/test_core.py` doubles as the answer key.
+    Try these in a scratch cell (or a copy of this notebook). The test suite
+    in `tests/test_core.py` doubles as the answer key.
 
-        1. **Build a CNOT node**: child `T` (target) with parents `[C, T_in]`… or
-           simpler: a child qubit with one parent qubit whose columns are
-           `|p⟩` and `X|p⟩`. Validate it by hand: why is each column normalized?
-        2. **Phase engineering**: take the `weather_node` CPT and attach phases
-           $e^{i\varphi_j}$ to the amplitudes. Verify it still validates and that
-           $|A|^2$ is unchanged. Where would those phases become observable?
-        3. **Bit-flip channel**: build `K[0,0] = sqrt(1-p)·I`, `K[0,1] = sqrt(p)·X`
-           (both symmetric — no transpose trap), apply it to $|0\rangle\langle 0|$,
-           and confirm the flip probability comes out as `p`. Then verify that
-           doubling `p` from 0.3 to 0.6 changes $\rho'$ but the map stays CPTP.
+    1. **Build a CNOT node**: child `T` (target) with parents `[C, T_in]`… or
+       simpler: a child qubit with one parent qubit whose columns are
+       `|p⟩` and `X|p⟩`. Validate it by hand: why is each column normalized?
+    2. **Phase engineering**: take the `weather_node` CPT and attach phases
+       $e^{i\varphi_j}$ to the amplitudes. Verify it still validates and that
+       $|A|^2$ is unchanged. Where would those phases become observable?
+    3. **Bit-flip channel**: build `K[0,0] = sqrt(1-p)·I`, `K[0,1] = sqrt(p)·X`
+       (both symmetric — no transpose trap), apply it to $|0\rangle\langle 0|$,
+       and confirm the flip probability comes out as `p`. Then verify that
+       doubling `p` from 0.3 to 0.6 changes $\rho'$ but the map stays CPTP.
 
-        ---
+    ---
 
-        **Next:** [Chapter 2 — Bayesian networks & the compiler](02_qbn_compiler.py),
-        where these nodes become graphs, and graphs become tensor networks.
+    **Next:** [Chapter 2 — belief networks & the compiler](02_qbn_compiler.py),
+    where these nodes become graphs, and graphs become tensor networks.
 
-        **References**
-        - R. Tucci, *A Quantum Bayesian Net*, [arXiv:quant-ph/9706039](https://arxiv.org/abs/quant-ph/9706039)
-        - Nielsen & Chuang, *Quantum Computation and Quantum Information*, chs. 2, 8
-        - Monras, Beige & Wiesner, *Hidden Quantum Markov Models*, [arXiv:1002.2337](https://arxiv.org/abs/1002.2337)
-        - qpgm spec: `architecture.md` §3; acceptance tests: `tests/test_core.py`
-        """
-    )
-    return
+    **References**
+    - R. Tucci, *A Quantum Bayesian Net*, [arXiv:quant-ph/9706039](https://arxiv.org/abs/quant-ph/9706039)
+    - Nielsen & Chuang, *Quantum Computation and Quantum Information*, chs. 2, 8
+    - Monras, Beige & Wiesner, *Hidden Quantum Markov Models*, [arXiv:1002.2337](https://arxiv.org/abs/1002.2337)
+    - qpgm spec: `architecture.md` §3; acceptance tests: `tests/test_core.py`
+    """)
 
 
 if __name__ == "__main__":

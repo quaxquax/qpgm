@@ -1,0 +1,13 @@
+Metadata-Version: 2.4
+Name: qpgm
+Version: 0.1.0
+Summary: Quantum Probabilistic Graphical Models: QB-Nets, Quantum Markov Chains, and QHMMs compiled to quimb tensor networks
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: numpy
+Requires-Dist: scipy
+Requires-Dist: quimb
+Requires-Dist: autoray
+Requires-Dist: cotengra
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
