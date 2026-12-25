@@ -1,6 +1,7 @@
 """Inference: quimb compilation, exact/approximate contraction, and the
 Barandes stochastic-quantum correspondence layer."""
 
+from qpgm.inference.compiler import QuimbCompiler
 from qpgm.inference.correspondence import (
     IndivisibilityReport,
     amplitude_to_gamma,
@@ -11,6 +12,7 @@ from qpgm.inference.correspondence import (
 )
 
 __all__ = [
+    "QuimbCompiler",
     "IndivisibilityReport",
     "amplitude_to_gamma",
     "check_indivisibility",

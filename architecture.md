@@ -244,7 +244,12 @@ def query_posterior(model, query_vars: list[str], evidence: dict[str, Array],
                     coherent_vars: list[str] | None = None, optimize="auto-hq"):
     tn = QuimbCompiler.to_decohered_tn(model, query_vars=query_vars, evidence=evidence,
                                        coherent_vars=coherent_vars)
-    rho_unnorm = tn.contract(optimize=optimize)
+    # quimb requires explicit output_inds for hyper-index networks (any index
+    # shared by >2 tensors); the result is a Tensor, use to_dense.
+    out_inds = [f"{v}_ket" for v in query_vars] + [f"{v}_bra" for v in query_vars]
+    rho_unnorm = tn.contract(output_inds=out_inds, optimize=optimize)
+    rho_unnorm = rho_unnorm.to_dense([f"{v}_ket" for v in query_vars],
+                                     [f"{v}_bra" for v in query_vars])
     # Trace over query ket/bra pairs to get scalar evidence P(evidence)
     prob_evidence = compute_trace(rho_unnorm, query_vars)
     return rho_unnorm / prob_evidence, prob_evidence
@@ -656,7 +661,8 @@ def test_classical_monty_hall_decohered_posterior():
     tn = QuimbCompiler.to_decohered_tn(
         qbn, query_vars=["P"], evidence={"M": obs_M2}
     )
-    rho_P_unnorm = tn.contract(optimize="auto-hq")
+    rho_P_unnorm = tn.contract(output_inds=["P_ket", "P_bra"],
+                               optimize="auto-hq").to_dense(["P_ket"], ["P_bra"])
     prob_M2 = np.real(np.trace(rho_P_unnorm))
     rho_P = rho_P_unnorm / prob_M2
 
@@ -710,7 +716,10 @@ def _build_young_double_slit_qbn() -> QuantumBayesNet:
 
 
 def _screen_probs(tn) -> np.ndarray:
-    rho = tn.contract(optimize="auto-hq")
+    # quimb requires explicit output_inds for hyper-index networks (an index
+    # shared by >2 tensors); contract returns a Tensor, use to_dense.
+    rho = tn.contract(output_inds=["Screen_ket", "Screen_bra"], optimize="auto-hq")
+    rho = rho.to_dense(["Screen_ket"], ["Screen_bra"])
     rho = rho / np.trace(rho)
     return np.real(np.diag(rho))
 
@@ -789,7 +798,8 @@ def test_causal_do_intervention_severs_parents():
     tn = QuimbCompiler.to_decohered_tn(
         intervened_qbn, query_vars=["P"], evidence={"M": ket_0}
     )
-    rho_P = tn.contract()
+    rho_P = tn.contract(output_inds=["P_ket", "P_bra"],
+                        optimize="auto-hq").to_dense(["P_ket"], ["P_bra"])
     rho_P /= np.trace(rho_P)
 
     np.testing.assert_allclose(np.real(np.diag(rho_P)), [1.0 / 3.0] * 3, atol=1e-6)
