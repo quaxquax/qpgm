@@ -2,6 +2,7 @@
 Barandes stochastic-quantum correspondence layer."""
 
 from qpgm.inference.compiler import QuimbCompiler
+from qpgm.inference.exact import compute_trace, query_posterior
 from qpgm.inference.correspondence import (
     IndivisibilityReport,
     amplitude_to_gamma,
@@ -13,6 +14,8 @@ from qpgm.inference.correspondence import (
 
 __all__ = [
     "QuimbCompiler",
+    "compute_trace",
+    "query_posterior",
     "IndivisibilityReport",
     "amplitude_to_gamma",
     "check_indivisibility",

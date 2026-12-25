@@ -43,8 +43,10 @@ def _bitflip_qhmm_kernel(p_flip: float = 0.15) -> QuantumMarkovNode:
     for y in range(2):
         proj_y = np.zeros((2, 2), dtype=np.complex128)
         proj_y[y, y] = 1.0
-        K[y, 0] = proj_y @ E0
-        K[y, 1] = proj_y @ E1
+        # data[y,k] layout is (chi_in, chi_out), i.e. the TRANSPOSE of the
+        # Kraus matrix acting as |out> = K|in> (see architecture.md 3.2B)
+        K[y, 0] = (proj_y @ E0).T
+        K[y, 1] = (proj_y @ E1).T
     return QuantumMarkovNode("step", mem_in=m_in, mem_out=m_out,
                              emission=y_out, kraus_ops=K)
 

@@ -131,6 +131,7 @@ Represents a single discrete time step $t$ with a latent quantum memory register
   * $r = 1$: Pure coherent evolution (MPS site tensor).
   * $r > 1$: Noisy / open quantum evolution (MPDO / Kraus channel).
   * $d = 1$: Unobserved latent step.
+* **⚠ Layout caution:** with the `(in, out)` axis order, `data[y, k, i, j]` $= \langle j | K_{y,k} | i \rangle$ — i.e. `data[y, k]` stores the **transpose** of the Kraus matrix that acts as $|out\rangle = K|in\rangle$ in standard `(row, col)` numpy convention. When building a node from ordinary matrices, store `K[y, k] = M.T` (irrelevant for symmetric matrices like $H$, $X$, $I$, but critical for e.g. $P_y E$ instrument elements).
 * **Invariant (CPTP Completeness):** $\sum_{y=0}^{d-1} \sum_{k=0}^{r-1} K_{y,k}^\dagger K_{y,k} = I_{\chi_{\text{in}}}$.
 
 ```python
@@ -825,13 +826,14 @@ def _build_noisy_qhmm_kernel(m_in: QVar, m_out: QVar, y_out: QVar, p_flip: float
     E1 = np.sqrt(p_flip) * (X @ H)
 
     # Projective measurement instrument emitting y in {0, 1}
-    # Shape: (d=2, r=2, chi_in=2, chi_out=2)
+    # Shape: (d=2, r=2, chi_in=2, chi_out=2); the (in, out) layout means
+    # data[y, k] holds the TRANSPOSE of the Kraus matrix (see 3.2B caution)
     K = np.zeros((2, 2, 2, 2), dtype=np.complex128)
     for y in range(2):
         proj_y = np.zeros((2, 2), dtype=np.complex128)
         proj_y[y, y] = 1.0
-        K[y, 0] = proj_y @ E0
-        K[y, 1] = proj_y @ E1
+        K[y, 0] = (proj_y @ E0).T
+        K[y, 1] = (proj_y @ E1).T
 
     return QuantumMarkovNode(
         name=f"step_{y_out.name}",
@@ -869,7 +871,9 @@ def test_qhmm_trajectory_probabilities_sum_to_one_and_match_quimb():
 
         # Method B: Full double-sided quimb TensorNetwork contraction
         tn = qmc.to_quimb_tn(observations=obs_dict)
-        rho_tn = tn.contract(optimize="auto-hq")
+        out_inds = [f"M_{T}_ket", f"M_{T}_bra"]
+        rho_tn = tn.contract(output_inds=out_inds,
+                             optimize="auto-hq").to_dense([out_inds[0]], [out_inds[1]])
         prob_tn = float(np.real(np.trace(rho_tn)))
         rho_tn_norm = rho_tn / prob_tn
 
