@@ -18,7 +18,8 @@ dependencies = [
 
 [project.optional-dependencies]
 learning = ["jax"]
-dev = ["pytest", "jax"]
+tutorials = ["marimo"]
+dev = ["pytest", "jax", "marimo"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
