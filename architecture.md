@@ -38,7 +38,8 @@ qpgm/
         │   ├── compiler.py      # QuimbCompiler: compiles QPGM -> single/double-sided TN
         │   ├── correspondence.py # Barandes Gamma extraction & indivisibility diagnostics
         │   ├── exact.py         # Exact marginals, conditionals, log-likelihood via cotengra
-        │   └── approximate.py   # Wrapper for quimb D1BP / D2BP belief propagation & MPS sweeps
+        │   ├── approximate.py   # Wrapper for quimb D1BP / D2BP belief propagation & MPS sweeps
+        │   └── learning.py      # JAX gradient learning w/ constraint-preserving parameterizations
         └── viz/
             ├── __init__.py
             └── plotting.py      # Causal DAG rendering & quimb tensor network layout
@@ -259,7 +260,14 @@ def query_posterior(model, query_vars: list[str], evidence: dict[str, Array],
 * **Sequential MPS/MPDO Contraction (for `QuantumMarkovChain`):** Contracts left-to-right ($t=0 \to T$) maintaining a boundary tensor of shape $(\chi_t, \chi_t)$, guaranteeing $O(T \cdot d \cdot r \cdot \chi^3)$ time and $O(\chi^2)$ memory scaling.
 
 ### 6.2 Approximate Inference (`approximate.py`)
-* Wraps `quimb.tensor.belief_propagation.D1BP` (for coherent single-sided networks) and `D2BP` (for double-sided density networks) to support loopy `QuantumBayesNet` topologies where exact contraction treewidth is prohibitive.
+* Wraps `quimb.tensor.belief_propagation.D1BP` / `D2BP` to support loopy `QuantumBayesNet` topologies where exact contraction treewidth is prohibitive. Public API: `estimate_evidence_bp` (scalar P(evidence)), `query_marginal_bp` (normalized marginal via one projector-clamped BP run per query value), `estimate_amplitude_bp` (coherent single-sided amplitude).
+* ⚠ **quimb BP requires pairwise index networks.** Both BP classes assume every index touches exactly 2 tensors, but the compiled decohered networks have hyper indices (fused latent ket/bra wires, or any variable with ≥2 children). Always pass compiled networks through `tn.hyperinds_resolve()` first; it inserts COPY tensors that split hyper indices into pairwise bonds (the wrapper does this automatically).
+* ⚠ **`D2BP` contracts the network against its conjugate dual** (Frobenius norm squared), so `contract()` returns |scalar|² — `D1BP` is the default; the `D2BP` path square-roots the result.
+* ⚠ **Deterministic zeros** (e.g. excluded Monty-Hall door configs) produce exact-zero BP messages; quimb's default `L2phased` normalizer turns those into 0/0 NaNs. The wrapper injects a zero-safe message normalizer, and `query_marginal_bp` maps non-finite clamped joints to 0 (a genuinely zero-mass branch).
+* On trees BP is exact (verified against `exact.query_posterior` on Monty Hall); on loopy graphs marginals typically remain far more accurate than the evidence scalar.
+
+### 6.2B Differentiable Learning (`learning.py`)
+* JAX-based gradient descent on $-\log P(\text{evidence})$ with constraint-preserving parameterizations (jax is an optional dependency: `pip install qpgm[learning]`). `fit_amplitudes(model, evidence, ...)` holds raw unconstrained parameters and re-projects through `constrain_amplitudes` (per-parent-config column normalization) at every step, so every iterate is a valid model. `constrain_kraus_ops` enforces CPTP completeness via the polar normalization $M \to M (M^\dagger M)^{-1/2}$ on the stacked Kraus matrix (equivalent to Choi $J=LL^\dagger$ normalized to $\text{Tr}_{\text{out}} J = I$), and is a fixed point on the manifold. Gradients flow through the `QuimbCompiler` decohered contraction unchanged (autoray dispatches to `jax.numpy`; enable `jax_enable_x64` to stay in complex128).
 
 ### 6.3 Stochastic–Quantum Correspondence (`correspondence.py`)
 Exposes Barandes-style unistochastic transition matrices ($\Gamma$) and indivisibility diagnostics from the core node abstractions, connecting `qpgm` to the stochastic-quantum correspondence (Barandes 2023): quantum dynamics can be recast as *indivisible* stochastic processes on an enlarged configuration space, and the failure of a putative intermediate stochastic factor to stay non-negative is exactly the signature of coherence/interference.
