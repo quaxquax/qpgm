@@ -20,12 +20,12 @@
     },
     {
       "id": "MJUe",
-      "code_hash": "a2553a34ed4f63d547f8984087f3e6b6",
+      "code_hash": "b314f22312d3153fbc26d8a9cb067984",
       "outputs": [
         {
           "type": "data",
           "data": {
-            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"chapter-1-core-data-structures-qvar-amplitudenode-quantummarkovnode\">Chapter 1 \u2014 Core Data Structures: <code>QVar</code>, <code>AmplitudeNode</code>, <code>QuantumMarkovNode</code></h1>\n<span class=\"paragraph\">Welcome to the <strong>qpgm tutorial series</strong>. qpgm (<em>Quantum Probabilistic Graphical\nModels</em>) compiles quantum Bayesian networks and quantum Markov chains into\n<a href=\"https://quimb.readthedocs.io\" rel=\"noopener noreferrer\" target=\"_blank\">quimb</a> tensor networks for exact, approximate,\nand differentiable inference.</span>\n<span class=\"paragraph\"><strong>This chapter</strong> covers the three building blocks every model is made of.\nEverything here is small enough to check by hand \u2014 that's the point. Later\nchapters assemble these pieces into graphs and run inference on them.</span>\n<span class=\"paragraph\"><strong>Prerequisites:</strong> undergrad quantum mechanics (states, Born rule, unitary\nevolution) and intermediate Python (NumPy arrays, slicing). Start the tutorial with:</span>\n<div class=\"language-bash codehilite\"><pre><span></span><code>marimo<span class=\"w\"> </span>edit<span class=\"w\"> </span>tutorials/01_core_nodes.py\n</code></pre></div>\n<span class=\"paragraph\"><strong>In this chapter you will learn:</strong></span>\n<ol>\n<li>How qpgm labels quantum registers (<code>QVar</code>)</li>\n<li>Why a quantum Bayesian network node is a <em>family of normalized columns</em>\n   (<code>AmplitudeNode</code>)</li>\n<li>How classical probability tables embed as amplitude tables (<code>from_probabilities</code>)</li>\n<li>How noisy quantum dynamics are described by Kraus operators\n   (<code>QuantumMarkovNode</code>) \u2014 including qpgm's <strong>transpose layout convention</strong>,\n   the single most common source of bugs</li>\n</ol></span>"
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"chapter-1-core-data-structures-qvar-amplitudenode-quantummarkovnode\">Chapter 1 \u2014 Core Data Structures: <code>QVar</code>, <code>AmplitudeNode</code>, <code>QuantumMarkovNode</code></h1>\n<span class=\"paragraph\">Welcome to the <strong>qpgm tutorial series</strong>. qpgm (<em>Quantum Probabilistic Graphical\nModels</em>) compiles quantum belief networks \u2014 the quantum generalization of what\nstatisticians call <em>Bayesian</em> networks \u2014 and quantum Markov chains into\n<a href=\"https://quimb.readthedocs.io\" rel=\"noopener noreferrer\" target=\"_blank\">quimb</a> tensor networks for exact, approximate,\nand differentiable inference. We say <strong>belief network</strong> throughout: the graphs\nencode what the model <em>believes</em> about the world, and Bayes' rule is just one\nof the tools used to query them.</span>\n<span class=\"paragraph\"><strong>This chapter</strong> covers the three building blocks every model is made of.\nEverything here is small enough to check by hand \u2014 that's the point. Later\nchapters assemble these pieces into graphs and run inference on them.</span>\n<span class=\"paragraph\"><strong>Prerequisites:</strong> undergrad quantum mechanics (states, Born rule, unitary\nevolution) and intermediate Python (NumPy arrays, slicing). Start the tutorial with:</span>\n<div class=\"language-bash codehilite\"><pre><span></span><code>marimo<span class=\"w\"> </span>edit<span class=\"w\"> </span>tutorials/01_core_nodes.py\n</code></pre></div>\n<span class=\"paragraph\"><strong>In this chapter you will learn:</strong></span>\n<ol>\n<li>How qpgm labels quantum registers (<code>QVar</code>)</li>\n<li>Why a quantum belief network node is a <em>family of normalized columns</em>\n   (<code>AmplitudeNode</code>)</li>\n<li>How classical probability tables embed as amplitude tables (<code>from_probabilities</code>)</li>\n<li>How noisy quantum dynamics are described by Kraus operators\n   (<code>QuantumMarkovNode</code>) \u2014 including qpgm's <strong>transpose layout convention</strong>,\n   the single most common source of bugs</li>\n</ol></span>"
           }
         }
       ],
@@ -33,12 +33,12 @@
     },
     {
       "id": "vblA",
-      "code_hash": "a9e345dad07bb94c180103e0a7156cf9",
+      "code_hash": "a54e1c424344c18bc8231b5cf8b2a752",
       "outputs": [
         {
           "type": "data",
           "data": {
-            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"1-variables-qvar\">1. Variables: <code>QVar</code></h2>\n<span class=\"paragraph\">A <code>QVar</code> is just a <strong>named register with a dimension</strong> \u2014 the quantum analogue\nof a random variable in a classical Bayesian network. A qubit is <code>dim=2</code>,\na qutrit <code>dim=3</code>, and a classical variable with <marimo-tex class=\"arithmatex\">||(k||)</marimo-tex> states is a <code>dim=k</code>\nregister that will only ever carry diagonal (incoherent) structure.</span>\n<span class=\"paragraph\"><code>QVar</code>s are immutable and hashable, so graphs can use them as dictionary keys.</span></span>"
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"1-variables-qvar\">1. Variables: <code>QVar</code></h2>\n<span class=\"paragraph\">A <code>QVar</code> is just a <strong>named register with a dimension</strong> \u2014 the quantum analogue\nof a random variable in a classical belief network. A qubit is <code>dim=2</code>,\na qutrit <code>dim=3</code>, and a classical variable with <marimo-tex class=\"arithmatex\">||(k||)</marimo-tex> states is a <code>dim=k</code>\nregister that will only ever carry diagonal (incoherent) structure.</span>\n<span class=\"paragraph\"><code>QVar</code>s are immutable and hashable, so graphs can use them as dictionary keys.</span></span>"
           }
         }
       ],
@@ -52,12 +52,12 @@
     },
     {
       "id": "lEQa",
-      "code_hash": "39c77cac0a20c37ad65637fdb64b1b6d",
+      "code_hash": "b79a0527ca8dbffe8723592cdfac871f",
       "outputs": [
         {
           "type": "data",
           "data": {
-            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"2-amplitudenode-quantum-cpts-are-isometries\">2. <code>AmplitudeNode</code>: quantum CPTs are isometries</h2>\n<span class=\"paragraph\">In a <strong>classical</strong> Bayesian network, a node stores a conditional probability\ntable <marimo-tex class=\"arithmatex\">||(P(x \\mid \\text{parents})||)</marimo-tex> \u2014 one normalized <em>probability</em> distribution\nper parent configuration.</span>\n<span class=\"paragraph\">In a <strong>quantum</strong> Bayesian network (Tucci, 1995), a node instead stores\n<strong>probability amplitudes</strong> <marimo-tex class=\"arithmatex\">||(A(x \\mid \\text{parents})||)</marimo-tex>: a complex tensor whose\nindex order is <code>(child, parent_1, parent_2, ...)</code>. For each fixed parent\nconfiguration, the child column must be a valid (normalized) state vector:</span>\n<marimo-tex class=\"arithmatex\">||[\n\\sum_x |A(x \\mid \\pi)|^2 = 1 \\quad \\text{for every parent config } \\pi\n||]</marimo-tex><span class=\"paragraph\">i.e. the table is an <strong>isometry</strong> from the parent Hilbert space into the\nchild\u2297parent space. This is exactly what unitary evolution + the Born rule\ndemand \u2014 and it's what qpgm validates on construction.</span>\n<blockquote>\n<span class=\"paragraph\"><strong>Further reading:</strong>\n- R. Tucci, <em>A Quantum Bayesian Net</em> \u2014 <a href=\"https://arxiv.org/abs/quant-ph/9706039\" rel=\"noopener noreferrer\" target=\"_blank\">arXiv:quant-ph/9706039</a>\n- Nielsen &amp; Chuang, <em>Quantum Computation and Quantum Information</em>, \u00a72.2 (Born rule) &amp; \u00a74.2 (unitary gates)</span>\n</blockquote></span>"
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"2-amplitudenode-quantum-cpts-are-isometries\">2. <code>AmplitudeNode</code>: quantum CPTs are isometries</h2>\n<span class=\"paragraph\">In a <strong>classical</strong> belief network, a node stores a conditional probability\ntable <marimo-tex class=\"arithmatex\">||(P(x \\mid \\text{parents})||)</marimo-tex> \u2014 one normalized <em>probability</em> distribution\nper parent configuration.</span>\n<span class=\"paragraph\">In a <strong>quantum</strong> belief network (Tucci, 1995), a node instead stores\n<strong>probability amplitudes</strong> <marimo-tex class=\"arithmatex\">||(A(x \\mid \\text{parents})||)</marimo-tex>: a complex tensor whose\nindex order is <code>(child, parent_1, parent_2, ...)</code>. For each fixed parent\nconfiguration, the child column must be a valid (normalized) state vector:</span>\n<marimo-tex class=\"arithmatex\">||[\n\\sum_x |A(x \\mid \\pi)|^2 = 1 \\quad \\text{for every parent config } \\pi\n||]</marimo-tex><span class=\"paragraph\">i.e. the table is an <strong>isometry</strong> from the parent Hilbert space into the\nchild\u2297parent space. This is exactly what unitary evolution + the Born rule\ndemand \u2014 and it's what qpgm validates on construction.</span>\n<blockquote>\n<span class=\"paragraph\"><strong>Further reading:</strong>\n- R. Tucci, <em>A Quantum Bayesian Net</em> \u2014 <a href=\"https://arxiv.org/abs/quant-ph/9706039\" rel=\"noopener noreferrer\" target=\"_blank\">arXiv:quant-ph/9706039</a>\n- Nielsen &amp; Chuang, <em>Quantum Computation and Quantum Information</em>, \u00a72.2 (Born rule) &amp; \u00a74.2 (unitary gates)</span>\n</blockquote></span>"
           }
         }
       ],
@@ -77,7 +77,7 @@
     },
     {
       "id": "SFPL",
-      "code_hash": "7bc95690ae43ee1f26e616a7f5774b24",
+      "code_hash": "b381ea8a30498978940500e1dbe9455b",
       "outputs": [
         {
           "type": "data",
@@ -102,7 +102,7 @@
     },
     {
       "id": "Kclp",
-      "code_hash": "51e4fc806b5c4ba454fc368cffe0813d",
+      "code_hash": "98245dfd047d7c09439712c0c50e525f",
       "outputs": [
         {
           "type": "data",
@@ -121,7 +121,7 @@
     },
     {
       "id": "Hstk",
-      "code_hash": "076c1137bc49a58c8be353e7a4ca91e1",
+      "code_hash": "5060558b8eeac32d37eb293062617b0d",
       "outputs": [
         {
           "type": "data",
@@ -140,12 +140,12 @@
     },
     {
       "id": "iLit",
-      "code_hash": "5adb990104ab075ed85e0072e1aed530",
+      "code_hash": "87b61434c554728cc82b6bc8cf3f7c45",
       "outputs": [
         {
           "type": "data",
           "data": {
-            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h3 id=\"the-zero-row-escape-hatch-allow_impossible_parents\">The zero-row escape hatch: <code>allow_impossible_parents</code></h3>\n<span class=\"paragraph\">Legacy quantum-fog networks sometimes contain <strong>zero-norm columns</strong> \u2014\nparent configurations that can never occur (\"impossible parents\"), so\ntheir column was left as all zeros. Strict validation rejects these\n(a zero column is not a state!), but <code>allow_impossible_parents=True</code>\nadmits them with a warning. A <em>partially</em> subnormalized column, however,\nis always an error \u2014 that's a bug, not an impossibility.</span></span>"
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h3 id=\"zero-columns-structural-zeros-and-allow_impossible_parents\">Zero columns: structural zeros and <code>allow_impossible_parents</code></h3>\n<span class=\"paragraph\">A column is meant to be the image <marimo-tex class=\"arithmatex\">||(U|\\pi\\rangle||)</marimo-tex> of a parent basis state\nunder a physical isometry \u2014 and isometries preserve norm, so a <strong>zero\ncolumn can never arise from a physical operation</strong>. Yet zero columns have\nan important and valid job: marking <strong>structural zeros</strong>, parent configurations that the\n<em>rest of the network</em> renders unreachable. Note the asymmetry that forces\nthe design: normalization is a <em>local</em> property of the node (and we just\nsaw it checked mechanically), but reachability is a <em>global</em> property of\nthe graph \u2014 no node-level check can verify it.</span>\n<span class=\"paragraph\">Why not simply pad such columns with an arbitrary normalized vector, as\nclassical practice often does? Because the padding <strong>fabricates physics</strong>:\nevidence clamped onto the \"impossible\" configuration would return a\nnonzero probability that was invented by the padding and is invisible to\nany prior check. A zero column instead makes an explicit assertion \u2014\n<em>\"this configuration cannot occur\"</em> \u2014 and querying it correctly yields\nprobability 0. Since that assertion can't be machine-verified locally,\nadmitting it is opt-in: <code>allow_impossible_parents=True</code>, plus a warning.</span>\n<span class=\"paragraph\">Don't worry if this may feel abstract and does not make immedieate sense. \nThe quantum example in Chapter 3 will shed light on this: the double slit \u2014 the\nquantum analog of Chapter 2's Monty Hall belief net \u2014 has path variables\nthat are anti-correlated <em>by construction</em>, and its <code>Screen</code> node\nlegitimately carries zero columns for the excluded configurations.\nStructural zeros are where the physics of the graph meets the syntax of\nthe node.</span>\n<span class=\"paragraph\">One boundary worth knowing: a <em>partially</em> subnormalized column is a\ndifferent beast entirely. It has a genuine physical meaning (postselection\nsuccess probability) but no consistent semantics in the coherent amplitude\nformalism \u2014 that physics belongs to <code>QuantumMarkovNode</code> instruments, which\nwe meet below. Hence the rule: <strong>unit norm or exactly zero</strong>; anything in\nbetween is always an error.</span></span>"
           }
         }
       ],
@@ -159,7 +159,7 @@
     },
     {
       "id": "ROlb",
-      "code_hash": "7265cceb49db6d67d38650ba5ec81a3f",
+      "code_hash": "7e50a0ba762287c3933e8fb73602f1b3",
       "outputs": [
         {
           "type": "data",
@@ -172,7 +172,7 @@
     },
     {
       "id": "qnkX",
-      "code_hash": "3261741f5aa6b188fa4147a9d1c1db4b",
+      "code_hash": "e2d1d4a70d577ef4ad29c0533bf9ff09",
       "outputs": [
         {
           "type": "data",
@@ -209,12 +209,12 @@
     },
     {
       "id": "ecfG",
-      "code_hash": "4d39381fec4c70c8dba8e020341daf4c",
+      "code_hash": "aa646223678483b51fa5e75404f3c7a5",
       "outputs": [
         {
           "type": "data",
           "data": {
-            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"exercises\">Exercises</h2>\n<span class=\"paragraph\">Try these in a scratch cell (or a copy of this notebook). The test suite\nin <code>tests/test_core.py</code> doubles as the answer key.</span>\n<ol>\n<li><strong>Build a CNOT node</strong>: child <code>T</code> (target) with parents <code>[C, T_in]</code>\u2026 or\n   simpler: a child qubit with one parent qubit whose columns are\n   <code>|p\u27e9</code> and <code>X|p\u27e9</code>. Validate it by hand: why is each column normalized?</li>\n<li><strong>Phase engineering</strong>: take the <code>weather_node</code> CPT and attach phases\n   <marimo-tex class=\"arithmatex\">||(e^{i\\varphi_j}||)</marimo-tex> to the amplitudes. Verify it still validates and that\n   <marimo-tex class=\"arithmatex\">||(|A|^2||)</marimo-tex> is unchanged. Where would those phases become observable?</li>\n<li><strong>Bit-flip channel</strong>: build <code>K[0,0] = sqrt(1-p)\u00b7I</code>, <code>K[0,1] = sqrt(p)\u00b7X</code>\n   (both symmetric \u2014 no transpose trap), apply it to <marimo-tex class=\"arithmatex\">||(|0\\rangle\\langle 0|||)</marimo-tex>,\n   and confirm the flip probability comes out as <code>p</code>. Then verify that\n   doubling <code>p</code> from 0.3 to 0.6 changes <marimo-tex class=\"arithmatex\">||(\\rho'||)</marimo-tex> but the map stays CPTP.</li>\n</ol>\n<hr />\n<span class=\"paragraph\"><strong>Next:</strong> <a href=\"02_qbn_compiler.py\">Chapter 2 \u2014 Bayesian networks &amp; the compiler</a>,\nwhere these nodes become graphs, and graphs become tensor networks.</span>\n<span class=\"paragraph\"><strong>References</strong></span>\n<ul>\n<li>R. Tucci, <em>A Quantum Bayesian Net</em>, <a href=\"https://arxiv.org/abs/quant-ph/9706039\" rel=\"noopener noreferrer\" target=\"_blank\">arXiv:quant-ph/9706039</a></li>\n<li>Nielsen &amp; Chuang, <em>Quantum Computation and Quantum Information</em>, chs. 2, 8</li>\n<li>Monras, Beige &amp; Wiesner, <em>Hidden Quantum Markov Models</em>, <a href=\"https://arxiv.org/abs/1002.2337\" rel=\"noopener noreferrer\" target=\"_blank\">arXiv:1002.2337</a></li>\n<li>qpgm spec: <code>architecture.md</code> \u00a73; acceptance tests: <code>tests/test_core.py</code></li>\n</ul></span>"
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"exercises\">Exercises</h2>\n<span class=\"paragraph\">Try these in a scratch cell (or a copy of this notebook). The test suite\nin <code>tests/test_core.py</code> doubles as the answer key.</span>\n<ol>\n<li><strong>Build a CNOT node</strong>: child <code>T</code> (target) with parents <code>[C, T_in]</code>\u2026 or\n   simpler: a child qubit with one parent qubit whose columns are\n   <code>|p\u27e9</code> and <code>X|p\u27e9</code>. Validate it by hand: why is each column normalized?</li>\n<li><strong>Phase engineering</strong>: take the <code>weather_node</code> CPT and attach phases\n   <marimo-tex class=\"arithmatex\">||(e^{i\\varphi_j}||)</marimo-tex> to the amplitudes. Verify it still validates and that\n   <marimo-tex class=\"arithmatex\">||(|A|^2||)</marimo-tex> is unchanged. Where would those phases become observable?</li>\n<li><strong>Bit-flip channel</strong>: build <code>K[0,0] = sqrt(1-p)\u00b7I</code>, <code>K[0,1] = sqrt(p)\u00b7X</code>\n   (both symmetric \u2014 no transpose trap), apply it to <marimo-tex class=\"arithmatex\">||(|0\\rangle\\langle 0|||)</marimo-tex>,\n   and confirm the flip probability comes out as <code>p</code>. Then verify that\n   doubling <code>p</code> from 0.3 to 0.6 changes <marimo-tex class=\"arithmatex\">||(\\rho'||)</marimo-tex> but the map stays CPTP.</li>\n</ol>\n<hr />\n<span class=\"paragraph\"><strong>Next:</strong> <a href=\"02_qbn_compiler.py\">Chapter 2 \u2014 belief networks &amp; the compiler</a>,\nwhere these nodes become graphs, and graphs become tensor networks.</span>\n<span class=\"paragraph\"><strong>References</strong></span>\n<ul>\n<li>R. Tucci, <em>A Quantum Bayesian Net</em>, <a href=\"https://arxiv.org/abs/quant-ph/9706039\" rel=\"noopener noreferrer\" target=\"_blank\">arXiv:quant-ph/9706039</a></li>\n<li>Nielsen &amp; Chuang, <em>Quantum Computation and Quantum Information</em>, chs. 2, 8</li>\n<li>Monras, Beige &amp; Wiesner, <em>Hidden Quantum Markov Models</em>, <a href=\"https://arxiv.org/abs/1002.2337\" rel=\"noopener noreferrer\" target=\"_blank\">arXiv:1002.2337</a></li>\n<li>qpgm spec: <code>architecture.md</code> \u00a73; acceptance tests: <code>tests/test_core.py</code></li>\n</ul></span>"
           }
         }
       ],

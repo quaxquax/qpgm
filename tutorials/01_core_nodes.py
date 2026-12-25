@@ -262,7 +262,7 @@ def _(mo):
     A column is meant to be the image $U|\pi\rangle$ of a parent basis state
     under a physical isometry — and isometries preserve norm, so a **zero
     column can never arise from a physical operation**. Yet zero columns have
-    an honest job: marking **structural zeros**, parent configurations that the
+    an important and valid job: marking **structural zeros**, parent configurations that the
     *rest of the network* renders unreachable. Note the asymmetry that forces
     the design: normalization is a *local* property of the node (and we just
     saw it checked mechanically), but reachability is a *global* property of
@@ -277,7 +277,8 @@ def _(mo):
     probability 0. Since that assertion can't be machine-verified locally,
     admitting it is opt-in: `allow_impossible_parents=True`, plus a warning.
 
-    If this feels abstract, hold on for Chapter 3: the double slit — the
+    Don't worry if this may feel abstract and does not make immedieate sense.
+    The quantum example in Chapter 3 will shed light on this: the double slit — the
     quantum analog of Chapter 2's Monty Hall belief net — has path variables
     that are anti-correlated *by construction*, and its `Screen` node
     legitimately carries zero columns for the excluded configurations.
