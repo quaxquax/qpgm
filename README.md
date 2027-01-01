@@ -14,7 +14,9 @@ with the quantum stochastic correspondence formalism proposed by Jacob Barandes.
 
 ## Status
 
-Early Beta release. Usage tutorial currently under development
+Early Beta release. Usage tutorial currently under development. You can run 
+and edit the Marimo notebooks locally. WASM compiled versions are also available 
+online as reference documentation ([1st chapter only at this time](https://quantumgl.org/qpgmdocs/01_core_nodes.html)).
 
 ## Install
 
