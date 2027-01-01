@@ -1,0 +1,15 @@
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+__marimo__/
+*~
+.wasmcompilescript
+build/
+qb-rhyme/
+dist/
+tutorials/CLAUDE.md
+tutorials/qpgm
+tutorials/wasmdoc
+tutorials/wasmdoc.zip
